@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b70"><title>MASTER SERV | Área do Prestador</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172b45;background:#f3f6fa;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0}.top{background:#123b70;color:#fff;padding:22px max(18px,calc((100% - 960px)/2)) 28px}.brand{font-weight:850;letter-spacing:.08em}.top h1{font-size:25px;margin:24px 0 5px}.top p{color:#d5e5f8;margin:0}.wrap{max-width:960px;margin:22px auto;padding:0 16px}.panel{background:#fff;border:1px solid #e0e7ef;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 5px 20px #102b4a0a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.metric{background:#f2f6fb;border-radius:12px;padding:16px}.metric strong{display:block;font-size:25px;margin-top:5px}.muted{color:#64748b;font-size:14px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}button,input{font:inherit}button{border:0;border-radius:10px;padding:11px 15px;background:#1557a0;color:white;font-weight:650;cursor:pointer}button.secondary{background:#e8eef6;color:#173a61}button.danger{background:#a52b35}button:disabled{opacity:.5;cursor:not-allowed}input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;margin:5px 0 12px}label{font-size:13px;font-weight:650}.tabs{display:flex;gap:8px;overflow:auto;margin:0 0 14px}.tabs button{white-space:nowrap}.tabs button.active{background:#123b70}.card{border:1px solid #e2e8f0;border-radius:12px;padding:15px;margin:10px 0}.tag{display:inline-block;padding:4px 8px;border-radius:99px;background:#eaf2ff;color:#194f8b;font-size:12px;font-weight:700}.notice{background:#fff8e7;border:1px solid #f0dfb5;padding:12px;border-radius:10px;color:#73521a}.hidden{display:none}.status{min-height:22px;color:#a52b35;font-size:14px}.empty{padding:20px;text-align:center;color:#64748b}.foot{text-align:center;color:#718096;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">MASTER SERV</div><h1>Área do Prestador</h1><p>Seus chamados, orçamentos e serviços em um só lugar.</p></header>
+<main class="wrap">
+<section id="login" class="panel">
+<h2>Acessar minha conta</h2><p class="muted">Entre com seu e-mail ou telefone cadastrado.</p>
+<label for="api">Endereço da API</label><input id="api" type="url" placeholder="https://sua-api.exemplo.com" autocomplete="url">
+<label for="identifier">E-mail ou telefone</label><input id="identifier" autocomplete="username">
+<label for="password">Senha</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn">Entrar</button><p id="loginMsg" class="status" role="status"></p>
+<div class="notice">O acesso só é liberado depois da aprovação administrativa do cadastro profissional. Esta tela não cria nem aprova contas.</div>
+</section>
+<section id="app" class="hidden">
+<div class="panel row"><div><span class="tag">PRESTADOR</span><h2 id="welcome">Olá!</h2><div class="muted">Painel profissional</div></div><button class="secondary" id="logoutBtn">Sair</button></div>
+<div class="grid">
+<div class="metric">Chamados distribuídos<strong id="dispatchCount">—</strong></div>
+<div class="metric">Serviços atribuídos<strong id="orderCount">—</strong></div>
+<div class="metric">Disponibilidade<strong>Por distribuição</strong></div>
+</div>
+<nav class="tabs panel" aria-label="Seções"><button class="active" data-tab="dispatches">Chamados</button><button class="secondary" data-tab="orders">Meus serviços</button><button class="secondary" data-tab="account">Minha conta</button></nav>
+<section id="dispatches" class="panel"><div class="row"><h2>Chamados recebidos</h2><button class="secondary" id="refreshDispatches">Atualizar</button></div><div id="dispatchList" class="empty">Carregando...</div></section>
+<section id="orders" class="panel hidden"><div class="row"><h2>Meus serviços</h2><button class="secondary" id="refreshOrders">Atualizar</button></div><div id="orderList" class="empty">Carregando...</div></section>
+<section id="account" class="panel hidden"><h2>Minha conta</h2><p id="profileInfo" class="muted">Sessão ativa somente nesta aba. Ao fechar ou atualizar a página será necessário entrar novamente.</p><div class="notice">Nunca envie documentos por canais externos. O envio protegido de documentos será habilitado na etapa seguinte do portal.</div></section>
+</section>
+<p id="globalMsg" class="status" role="status"></p>
+</main><footer class="foot">MASTER SERV SERVIÇOS · Prévia funcional conectável à API · Não é ambiente de produção</footer>
+<script>
+let accessToken=null,apiBase='';
+const $=id=>document.getElementById(id);
+const money=cents=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(cents)/100);
+async function request(path,options={}){const res=await fetch(apiBase+'/api'+path,{...options,headers:{'Content-Type':'application/json',...(accessToken?{Authorization:'Bearer '+accessToken}:{}),...(options.headers||{})}});const data=await res.json().catch(()=>({message:'Resposta inválida do servidor'}));if(!res.ok)throw new Error(Array.isArray(data.message)?data.message.join(', '):(data.message||'Falha na solicitação ('+res.status+')'));return data}
+function showError(id,error){$(id).textContent=error.message||String(error)}
+$('loginBtn').onclick=async()=>{ $('loginMsg').textContent='';apiBase=$('api').value.trim().replace(/\/$/,'');if(!/^https?:\/\//.test(apiBase)){showError('loginMsg',new Error('Informe o endereço HTTPS da API.'));return}
+try{$('loginBtn').disabled=true;const data=await request('/auth/login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value.trim(),password:$('password').value})});if(!data.user?.roles?.includes('provider'))throw new Error('Esta conta não possui perfil de prestador.');accessToken=data.accessToken;$('login').classList.add('hidden');$('app').classList.remove('hidden');$('welcome').textContent='Olá, '+(data.user.email||'prestador')+'!';await refreshAll()}catch(e){showError('loginMsg',e)}finally{$('loginBtn').disabled=false}};
+$('logoutBtn').onclick=()=>{accessToken=null;$('app').classList.add('hidden');$('login').classList.remove('hidden');$('password').value='';$('loginMsg').textContent='Sessão encerrada.'};
+async function refreshDispatches(){const host=$('dispatchList');host.textContent='Carregando...';try{const rows=await request('/providers/me/dispatches');$('dispatchCount').textContent=rows.length;host.innerHTML='';if(!rows.length){host.innerHTML='<div class="empty">Nenhum chamado distribuído neste momento.</div>';return}rows.forEach(item=>{const b=item.batch,o=b.order,el=document.createElement('article');el.className='card';el.innerHTML='<span class="tag">NOVO CHAMADO</span><h3></h3><p class="muted"></p><p></p><div class="row"><button data-action="accept">Aceitar</button><button class="secondary" data-action="decline">Recusar</button></div>';el.querySelector('h3').textContent=o.category.name;el.querySelectorAll('p')[0].textContent=o.city+' · '+o.stateCode+' · '+b.mode;el.querySelectorAll('p')[1].textContent=o.description;el.querySelector('[data-action=accept]').onclick=()=>respond(b.id,'accepted');el.querySelector('[data-action=decline]').onclick=()=>respond(b.id,'declined');host.append(el)})}catch(e){host.textContent=e.message}}
+async function respond(id,decision){try{await request('/providers/me/dispatches/'+id+'/respond',{method:'POST',body:JSON.stringify({decision})});await refreshAll()}catch(e){$('globalMsg').textContent=e.message}}
+async function refreshOrders(){const host=$('orderList');host.textContent='Carregando...';try{const rows=await request('/providers/me/orders');$('orderCount').textContent=rows.length;host.innerHTML='';if(!rows.length){host.innerHTML='<div class="empty">Você ainda não possui serviços atribuídos.</div>';return}rows.forEach(a=>{const o=a.order,q=o.quotes?.[0],el=document.createElement('article');el.className='card';const title=document.createElement('h3');title.textContent=o.category.name;const desc=document.createElement('p');desc.textContent=o.description;const city=document.createElement('p');city.className='muted';city.textContent=o.city+' · '+o.status;el.append(title,desc,city);if(q){const quote=document.createElement('p');quote.textContent='Seu orçamento: '+money(q.amountCents)+' · '+q.status;el.append(quote)}if(o.status==='dispatching'||o.status==='quoted'||o.status==='awaiting_customer_approval'){const label=document.createElement('label');label.textContent='Valor do orçamento (R$)';const input=document.createElement('input');input.type='number';input.min='0.01';input.step='0.01';input.placeholder='Ex.: 250,00';const send=document.createElement('button');send.textContent='Enviar orçamento';send.onclick=async()=>{const amount=Math.round(Number(input.value)*100);if(!Number.isSafeInteger(amount)||amount<=0){$('globalMsg').textContent='Informe um valor válido.';return}try{await request('/providers/me/orders/'+o.id+'/quotes',{method:'POST',body:JSON.stringify({amountCents:amount})});await refreshOrders()}catch(e){$('globalMsg').textContent=e.message}};el.append(label,input,send)}if(o.status==='approved'){const start=document.createElement('button');start.textContent='Iniciar serviço';start.onclick=()=>changeOrder(o.id,'start');el.append(start)}if(o.status==='in_progress'){const done=document.createElement('button');done.textContent='Registrar conclusão';done.onclick=()=>changeOrder(o.id,'complete');el.append(done)}host.append(el)})}catch(e){host.textContent=e.message}}
+async function changeOrder(id,action){try{await request('/providers/me/orders/'+id+'/'+action,{method:'POST',body:'{}'});await refreshAll()}catch(e){$('globalMsg').textContent=e.message}}
+async function refreshAll(){ $('globalMsg').textContent='';await Promise.all([refreshDispatches(),refreshOrders()])}
+$('refreshDispatches').onclick=refreshDispatches;$('refreshOrders').onclick=refreshOrders;
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b===btn);b.classList.toggle('secondary',b!==btn)});['dispatches','orders','account'].forEach(id=>$(id).classList.toggle('hidden',id!==btn.dataset.tab))});
+</script></body></html>
