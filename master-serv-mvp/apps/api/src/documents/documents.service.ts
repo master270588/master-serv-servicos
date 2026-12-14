@@ -145,6 +145,14 @@ export class DocumentsService {
       throw new ConflictException('O documento só pode ser baixado após verificação antivírus e aprovação administrativa.');
     }
     const stream = await this.storage.getFromQuarantine(document.storageKey);
+    await this.prisma.auditEvent.create({
+      data: {
+        actorUserId: providerUserId,
+        action: 'provider_document.owner_downloaded',
+        entityType: 'provider_document',
+        entityId: documentId,
+      },
+    });
     return {
       stream,
       mimeType: document.mimeType,
@@ -152,7 +160,7 @@ export class DocumentsService {
     };
   }
 
-  async downloadDocumentForAdmin(documentId: string) {
+  async downloadDocumentForAdmin(documentId: string, adminUserId: string) {
     const document = await this.prisma.providerDocument.findUnique({
       where: { id: documentId },
       select: {
@@ -167,6 +175,14 @@ export class DocumentsService {
       throw new ConflictException('O documento só pode ser aberto após verificação antivírus aprovada.');
     }
     const stream = await this.storage.getFromQuarantine(document.storageKey);
+    await this.prisma.auditEvent.create({
+      data: {
+        actorUserId: adminUserId,
+        action: 'provider_document.admin_downloaded',
+        entityType: 'provider_document',
+        entityId: documentId,
+      },
+    });
     return { stream, mimeType: document.mimeType, filename: document.originalFilename };
   }
 
