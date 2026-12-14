@@ -116,9 +116,10 @@ export class DocumentsController {
   @Roles('admin', 'super_admin')
   async downloadForReview(
     @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const document = await this.documents.downloadDocumentForAdmin(documentId);
+    const document = await this.documents.downloadDocumentForAdmin(documentId, request.user.sub);
     const safeFilename = document.filename.replace(/[\\"\r\n]/g, '_');
     response.setHeader('Content-Type', document.mimeType);
     response.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(safeFilename)}`);
